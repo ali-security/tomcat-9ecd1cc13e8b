@@ -628,6 +628,10 @@ public class Http2UpgradeHandler extends AbstractStream implements InternalHttpU
                     Integer.toString(se.getStreamId()), se.getError(), se.getMessage()));
         }
 
+        // Treat a sent reset like a received reset and increment the overhead
+        // count (CVE-2025-48989)
+        increaseOverheadCount(FrameType.RST, getOverheadResetFactor());
+
         // Write a RST frame
         byte[] rstFrame = new byte[13];
         // Length
@@ -1538,10 +1542,11 @@ public class Http2UpgradeHandler extends AbstractStream implements InternalHttpU
 
 
     private void increaseOverheadCount(FrameType frameType, int increment) {
-        // Overhead frames (stream resets received from the client) increase
-        // the overhead count. A client that repeatedly opens and immediately
-        // resets streams (CVE-2023-44487) will cause the count to exceed zero
-        // and the connection to be closed.
+        // Overhead frames (stream resets received from or sent to the client)
+        // increase the overhead count. A client that repeatedly opens and
+        // immediately resets streams (CVE-2023-44487), or that triggers the
+        // server to reset them (CVE-2025-48989), will cause the count to exceed
+        // zero and the connection to be closed.
         updateOverheadCount(frameType, increment);
     }
 
